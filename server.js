@@ -1,61 +1,31 @@
 import express from 'express';
-import fetch from 'node-fetch';
+import { importArticle } from './importer.js';
 
 const app = express();
-app.use(express.json());
-app.use(express.static('.')); // Serve index.html
-
-// In-memory vault (restarts on refresh — perfect for MVP)
-let vault = [];
-let idCounter = 1;
-
-// AI Fact-Check via Hugging Face (FREE)
-async function checkFact(claim) {
-  try {
-    const response = await fetch(
-      'https://api-inference.huggingface.co/models/meta-llama/Llama-3.1-8B-Instruct',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer hf_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // ← Get free key below
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          inputs: `Is this true? "${claim}" Answer in 1 sentence with "True", "False", or "Uncertain".`
-        })
-      }
-    );
-    const data = await response.json();
-    return data[0]?.generated_text?.trim() || "Uncertain (AI timeout)";
-  } catch (e) {
-    return "Error: AI unavailable";
+app.disable('x-powered-by');
+app.post('/api/article', express.json({ limit: '6kb' }), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!/^(localhost|127\.0\.0\.1)$/.test(req.hostname) ||
+      (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) {
+    return res.status(403).json({ error: 'Open VeriChain on localhost to import articles.' });
   }
+  if (typeof req.body?.url !== 'string' || !req.body.url.trim()) {
+    return res.status(400).json({ error: 'Enter a public article URL.' });
+  }
+  try {
+    res.json(await importArticle(req.body.url));
+  } catch (error) {
+    res.status(error.status || 422).json({ error: error.message });
+  }
+});
+
+if (process.argv.includes('--dev')) {
+  const { createServer } = await import('vite');
+  const vite = await createServer({ server: { middlewareMode: true } });
+  app.use(vite.middlewares);
+} else {
+  app.use(express.static('dist'));
 }
 
-// API: Verify fact
-app.post('/api/verify', async (req, res) => {
-  const { claim, source } = req.body;
-  const verdict = await checkFact(claim);
-
-  const entry = {
-    id: idCounter++,
-    claim,
-    source,
-    verdict,
-    timestamp: new Date().toISOString()
-  };
-  vault.push(entry);
-
-  res.json(entry);
-});
-
-// API: Get vault
-app.get('/api/vault', (req, res) => {
-  res.json(vault);
-});
-
-const port = process.env.PORT || 3000;
-app.listen(port, () => {
-  console.log(`VeriChain MVP running on port ${port}`);
-  console.log(`Open: http://localhost:${port}`);
-});
+const port = Number(process.env.PORT || 3000);
+app.listen(port, '127.0.0.1', () => console.log(`VeriChain: http://localhost:${port}`));
