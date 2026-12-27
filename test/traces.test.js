@@ -51,6 +51,7 @@ test('Markdown, repeated URLs and manual citations keep correct offsets and expo
   assert.throws(() => addCitation(trace, range, source), /existing citation/);
   assert.throws(() => addCitation(original, range, { url: 'file:///home' }), /URL/);
   assert.match(citationText(trace), /🧊 Two \[1\] icebergs \[2\]\.\n\nSee https:\/\/example\.org \[1\]\./);
+  assert.match(citationText(trace), /^Test\n\n/);
 });
 
 test('following links deduplicates sources and terminates on cycles', () => {

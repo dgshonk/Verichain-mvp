@@ -21,7 +21,7 @@ function Symbol({ node }) {
 const example = {
   'This article': [44, 47], NASA: [21, 23], GISTEMP: [51, 8],
   Copernicus: [73, 33], NOAA: [29, 71], 'NOAA NCEI': [11, 91],
-  NOAAGlobalTemp: [88, 61], HadCRUT5: [65, 87],
+  NOAAGlobalTemp: [86, 62], HadCRUT5: [65, 87],
 };
 
 function layout(trace, graph) {
@@ -74,29 +74,24 @@ function Connections({ nodes, graph, focus }) {
 }
 
 function Drawing({ trace, graph, active, onSelect, onHover, focus }) {
-  const nodes = layout(trace, graph);
+  const nodes = layout(trace, graph).map(node => active
+    ? { ...node, point: [node.point[0], 8 + node.point[1] * 0.7] }
+    : node);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState([0, 0]);
   const drag = useRef(null);
   const viewport = useRef(null);
   const columns = 1 + Math.max(...nodes.map(n => n.level || 0));
   const rows = Math.max(...nodes.map(n => n.count || 0));
-  const large = rows > 3 || columns > 2;
+  const large = rows > 6 || columns > 3;
 
   function reset() {
     setOffset([0, 0]);
     setZoom(1);
   }
   useEffect(() => {
-    if (!large || !active) return;
-    const el = viewport.current.querySelector('.selected');
-    if (el) {
-      const rect = el.getBoundingClientRect();
-      const box = viewport.current.getBoundingClientRect();
-      setOffset(([x, y]) => [x + box.left + box.width / 2 - rect.left - rect.width / 2,
-        y + box.top + box.height / 2 - rect.top - rect.height / 2]);
-    }
-  }, [active, large, nodes.length]);
+    if (!active) reset();
+  }, [active]);
 
   return <div className="viewport" ref={viewport}
     onPointerDown={event => {
@@ -111,15 +106,15 @@ function Drawing({ trace, graph, active, onSelect, onHover, focus }) {
     onLostPointerCapture={() => { drag.current = null; }}>
     <div className="drawing" style={{
       transform: `translate(${offset[0]}px, ${offset[1]}px) scale(${zoom})`,
-      minWidth: columns > 2 ? `${columns * 155}px` : undefined,
-      minHeight: rows > 3 ? `${rows * 105}px` : undefined,
+      minWidth: columns > 3 ? `${columns * 155}px` : undefined,
+      minHeight: rows > 6 ? `${rows * 105}px` : undefined,
     }}>
       <Connections nodes={nodes} graph={graph} focus={focus} />
       {nodes.map(node => {
         const { point: [x, y], url, label, kind } = node;
         return <button key={url} style={{ left: `${x}%`, top: `${y}%` }} title={node.title}
           aria-label={url ? `${label}: ${node.title}` : 'Show article'}
-          className={`node ${kind} ${active === url ? 'selected' : ''} ${focus && !focus.has(url) ? 'dim' : ''}`}
+          className={`node ${kind} ${!active && x > 78 ? 'label-above' : ''} ${active === url ? 'selected' : ''} ${focus && !focus.has(url) ? 'dim' : ''}`}
           onMouseEnter={() => onHover(url)} onMouseLeave={() => onHover(null)}
           onClick={() => onSelect(url)}>
           <span className="symbol"><Symbol node={node} /></span>
@@ -169,7 +164,8 @@ function Detail({ source, graph, onSelect, onArticle, onExpand }) {
         <small>{name}</small>
         {urls.map(target => <button key={target} title={target || 'View passage'} className="chip"
           onClick={() => target ? onSelect(target) : onArticle(url)}>
-          {graph.byUrl.get(target)?.label || 'This article'} <ChevronRight size={12} />
+          <span className="chip-label">{graph.byUrl.get(target)?.label || 'This article'}</span>
+          <ChevronRight size={12} />
         </button>)}
       </div>)}
     <div className="row actions">
@@ -202,7 +198,7 @@ export default function SourceMap({ trace, graph, active, onSelect, hover, onHov
     {!count ? <div className="no-links">
       <Waypoints size={32} /><h3>No linked sources yet</h3>
       <p>Select a phrase in the article and choose “Add source” to start a trail.</p>
-      <button className="secondary-btn" onClick={() => onArticle()}>Read article</button>
+      <button className="secondary-btn mobile-only" onClick={() => onArticle()}>Read article</button>
     </div> : list ? <Sources {...{ trace, active, onSelect }} /> :
       <Drawing {...{ trace, graph, active, onSelect, onHover, focus }} />}
     {selected ? <Detail source={selected} {...{ graph, onSelect, onArticle, onExpand }} /> :

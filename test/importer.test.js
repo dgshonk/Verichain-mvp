@@ -105,6 +105,20 @@ test('extracts article JSON-LD metadata and only the story body; accepts public 
   assert.equal(requests[0].family, 6);
 });
 
+test('drops a trailing site name and a language-switch lead', async t => {
+  offline(t, [{ body: `
+    <meta property="og:title" content="Warmest year - NASA">
+    <meta property="og:site_name" content="NASA">
+    <article>
+      <p>Lee esta nota de prensa en español <a href="https://www.nasa.gov/es">aquí</a>.</p>
+      <p>Earth’s average surface temperature reached a new high.</p>
+    </article>` }]);
+  const article = await importArticle('https://www.nasa.gov/story');
+  assert.equal(article.title, 'Warmest year');
+  assert.deepEqual(article.paragraphs.map(p => p.text),
+    ['Earth’s average surface temperature reached a new high.']);
+});
+
 test('does not invent metadata or normalize impossible dates; limits paragraph count', async t => {
   const body = '<meta name="date" content="2025-02-29">' +
     Array.from({ length: 75 }, (_, i) => `<p>Story paragraph ${i}.</p>`).join('');

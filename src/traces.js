@@ -124,8 +124,17 @@ export function extendTrace(trace, parent, article, selected) {
 
 export function graphOf(trace) {
   const direct = [...new Set(trace.paragraphs.flatMap(p => p.links.map(link => link.url)))];
-  const byUrl = new Map(trace.sources.map((s, i) => [s.url,
-    s.kind === 'link' ? { ...s, label: `${i + 1} · ${s.label}` } : s]));
+  const byUrl = new Map(trace.sources.map((s, i) => {
+    if (s.kind !== 'link') return [s.url, s];
+    let title = (s.title || '').replace(/\s+/g, ' ').trim();
+    if (/^https?:\/\//i.test(title)) {
+      title = new URL(title).pathname.replace(/\/$/, '').split('/').filter(Boolean).pop() || s.publisher;
+    }
+    const label = title && title !== s.publisher && title !== s.url
+      ? (title.length > 22 ? `${title.slice(0, 20)}…` : title)
+      : `${i + 1} · ${s.publisher}`;
+    return [s.url, { ...s, label }];
+  }));
   const children = new Map([['', direct]]);
   const parents = new Map();
   for (const s of trace.sources) children.set(s.url, s.links.map(link => link.url));
@@ -148,7 +157,9 @@ export function connected(start, adjacent) {
 
 export function citationText(trace) {
   const number = url => trace.sources.findIndex(s => s.url === url) + 1;
-  const lines = [trace.title, trace.url, ''];
+  const lines = [trace.title];
+  if (trace.url) lines.push(trace.url);
+  lines.push('');
   for (const { text, links } of trace.paragraphs) {
     let line = text;
     for (const { url, end } of [...links].reverse()) {

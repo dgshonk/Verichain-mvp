@@ -1,148 +1,38 @@
-# Verichain-mvp
-AI-powered fact checker with immutable vault. 
+# VeriChain
 
+VeriChain keeps an article connected to the pages behind it. Click a highlighted passage, follow the source map, and open the original page.
 
-index.html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>VeriChain</title>
-  <style>
-    body { font-family: -apple-system, sans-serif; padding: 20px; background: #f9f9fb; }
-    input, button { padding: 12px; margin: 8px 0; width: 100%; font-size: 16px; border-radius: 8px; border: 1px solid #ddd; }
-    button { background: #007bff; color: white; font-weight: bold; }
-    #result { margin-top: 16px; padding: 16px; background: #e9f7ef; border-radius: 8px; }
-    .vault { margin: 16px 0; padding: 12px; background: white; border: 1px solid #eee; border-radius: 8px; }
-  </style>
-</head>
-<body>
-  <h1>VeriChain</h1>
-  <p>AI-powered fact-checking. Every claim saved forever.</p>
+The idea comes from Ted Nelson’s Project Xanadu: documents should stay linked to their sources, so a reader can see where a claim came from.
 
-  <input id="claim" placeholder="Enter a claim (e.g., Bitcoin launched in 2009)" />
-  <input id="source" placeholder="Source URL (optional)" />
-  <button onclick="verify()">Verify Fact</button>
+## What this version does
 
-  <div id="result"></div>
-  <h3>Your Vault</h3>
-  <div id="vault"></div>
+- Opens with a curated climate example: “2024 was the hottest year on record.”
+- Maps three reports (NASA, NOAA, Copernicus) to four underlying records, including the shared GISTEMP dataset.
+- Imports a public HTML article and keeps its inline links.
+- Lets you paste text, keep browser links, and attach a source to selected text.
+- Follows a linked page with “Trace further,” then lets you choose which of its links to add.
+- Saves traces in this browser. Copy or download a numbered citation list.
 
-  <script>
-    async function verify() {
-      const claim = document.getElementById('claim').value;
-      const source = document.getElementById('source').value || "No source";
+Imported links are unverified. A link shows that a page points somewhere. It does not prove the claim.
 
-      const res = await fetch('/api/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ claim, source })
-      });
-      const data = await res.json();
+## Run locally
 
-      document.getElementById('result').innerHTML = `
-        <strong>Verdict:</strong> ${data.verdict}<br>
-        <small>Saved to vault #${data.id}</small>
-      `;
+```bash
+npm install
+npm run dev
+```
 
-      loadVault();
-    }
+Open http://localhost:3000.
 
-    async function loadVault() {
-      const res = await fetch('/api/vault');
-      const items = await res.json();
-      const vault = document.getElementById('vault');
-      vault.innerHTML = items.map(i => `
-        <div class="vault">
-          <strong>${i.claim}</strong><br>
-          <small>Source: ${i.source} | ${new Date(i.timestamp).toLocaleString()}</small><br>
-          <em>${i.verdict}</em>
-        </div>
-      `).join('');
-    }
+```bash
+npm test
+npm start
+```
 
-    // Load on start
-    loadVault();
-  </script>
-</body>
-</html>
+`npm start` builds the reader and serves it on port 3000.
 
+## Limits
 
-
-server.js 
-import express from 'express';
-import fetch from 'node-fetch';
-
-const app = express();
-app.use(express.json());
-app.use(express.static('.')); // Serve index.html
-
-// In-memory vault (restarts on refresh — perfect for MVP)
-let vault = [];
-let idCounter = 1;
-
-// AI Fact-Check via Hugging Face (FREE)
-async function checkFact(claim) {
-  try {
-    const response = await fetch(
-      'https://api-inference.huggingface.co/models/meta-llama/Llama-3.1-8B-Instruct',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer hf_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', // ← Get free key below
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          inputs: `Is this true? "${claim}" Answer in 1 sentence with "True", "False", or "Uncertain".`
-        })
-      }
-    );
-    const data = await response.json();
-    return data[0]?.generated_text?.trim() || "Uncertain (AI timeout)";
-  } catch (e) {
-    return "Error: AI unavailable";
-  }
-}
-
-// API: Verify fact
-app.post('/api/verify', async (req, res) => {
-  const { claim, source } = req.body;
-  const verdict = await checkFact(claim);
-
-  const entry = {
-    id: idCounter++,
-    claim,
-    source,
-    verdict,
-    timestamp: new Date().toISOString()
-  };
-  vault.push(entry);
-
-  res.json(entry);
-});
-
-// API: Get vault
-app.get('/api/vault', (req, res) => {
-  res.json(vault);
-});
-
-const port = process.env.PORT || 3000;
-app.listen(port, () => {
-  console.log(`VeriChain MVP running on port ${port}`);
-  console.log(`Open: http://localhost:${port}`);
-});
-
-package.json
-{
-  "name": "verichain-mvp",
-  "version": "1.0.0",
-  "type": "module",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "express": "^4.18.2",
-    "node-fetch": "^3.3.2"
-  }
-}
+- URL import works for public HTML pages. Paywalls, logins, and script-only pages need pasted text.
+- The local importer only fetches public addresses. Some development networks rewrite DNS; on those networks, paste the article instead.
+- Traces stay in the browser. Export a copy if you want to keep or share one.

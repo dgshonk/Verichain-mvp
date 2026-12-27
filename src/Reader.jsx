@@ -18,13 +18,15 @@ function selectionIn(container) {
   const end = start + selection.toString().length;
   const rect = range.getBoundingClientRect();
   return { start, end, paragraph: Number(p.dataset.paragraph),
-    top: Math.max(8, rect.top - 47), left: Math.min(window.innerWidth - 142, Math.max(8, rect.left)) };
+    top: Math.max(8, rect.top < 110 ? rect.bottom + 8 : rect.top - 47),
+    left: Math.min(window.innerWidth - 142, Math.max(8, rect.left)) };
 }
 
 export default function Reader({ trace, graph, hover, onHover, active, onSelect, jump,
   onCite, onShare, onBookmark }) {
   const article = useRef(null);
   const [selection, setSelection] = useState(null);
+  const [found, setFound] = useState('');
   const example = trace.id === 'climate';
   const words = trace.paragraphs.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
   const minutes = Math.ceil(words / 200);
@@ -45,6 +47,9 @@ export default function Reader({ trace, graph, hover, onHover, active, onSelect,
     const target = cited.find(el => upstream.has(el.dataset.url));
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     target?.focus({ preventScroll: true });
+    setFound(target?.dataset.url || '');
+    const timer = setTimeout(() => setFound(''), 1800);
+    return () => clearTimeout(timer);
   }, [jump, graph]);
 
   return <article ref={article} onScroll={() => setSelection(null)}>
@@ -70,7 +75,7 @@ export default function Reader({ trace, graph, hover, onHover, active, onSelect,
         {trace.paragraphs.map(({ text, links }, index) => <p key={index} data-paragraph={index}>
           {links.map(({ url, start, end }, i) => <Fragment key={start}>
             {text.slice(links[i - 1]?.end ?? 0, start)}
-            <button className={`citation ${highlighted.has(url) ? 'highlight' : ''}`}
+            <button className={`citation ${highlighted.has(url) ? 'highlight' : ''} ${found === url ? 'found' : ''}`}
               data-url={url} data-number={numbers.get(url)} title={graph.byUrl.get(url).title}
               onMouseEnter={() => onHover(url)} onMouseLeave={() => onHover(null)}
               onClick={() => onSelect(url)}>{text.slice(start, end)}</button>

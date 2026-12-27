@@ -182,7 +182,11 @@ function metadata(document, schema) {
       break;
     }
   }
-  return { title: title.slice(0, 500), publisher: publisher.slice(0, 200), date };
+  const site = publisher || '';
+  const cleaned = site
+    ? title.replace(new RegExp(`\\s*[|–—-]\\s*${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'), '')
+    : title;
+  return { title: (cleaned.trim() || title).slice(0, 500), publisher: publisher.slice(0, 200), date };
 }
 
 // Record spans while walking the DOM, not by searching for anchor text later:
@@ -224,7 +228,7 @@ function paragraph(node, base, page) {
 
 const articleBody = '[itemprop="articleBody"], .article-body, .article-content, .story-body, .entry-content, .post-content, [data-testid="article-body"]';
 const clutter = /(?:^|[\s_-])(?:ads?|advertisement|banner|breadcrumb|byline|caption|comments?|cookie|footer|newsletter|paywall|promo|recommendations?|related|share|sharing|sidebar|signup|social|subscribe|subscription|toolbar)(?:$|[\s_-])/i;
-const boilerplate = /^(?:advertisement|read more|related stories|sign (?:in|up)|log in|subscribe(?:$| now| to)|already a subscriber|(?:please )?enable javascript|accept (?:all )?cookies|this (?:content|article) is (?:only )?(?:available to|for) subscribers)\b/i;
+const boilerplate = /^(?:advertisement|read more|related stories|sign (?:in|up)|log in|subscribe(?:$| now| to)|already a subscriber|(?:please )?enable javascript|accept (?:all )?cookies|this (?:content|article) is (?:only )?(?:available to|for) subscribers|lee esta nota|read this (?:story|article|press release)|this (?:article|page|story) is (?:also )?available in)\b/i;
 
 function extract(document, url) {
   const schema = articleSchema(document);
@@ -334,7 +338,7 @@ async function filterLinks(paragraphs, checkedOrigins, signal) {
 export async function importArticle(url) {
   if (activeImports >= MAX_IMPORTS) throw failure('Too many articles loading. Try again shortly.', 429);
   activeImports++;
-  const signal = AbortSignal.timeout(10_000);
+  const signal = AbortSignal.timeout(18_000);
   try {
     const page = await download(url, signal);
     const article = await parseArticle(page, signal);
